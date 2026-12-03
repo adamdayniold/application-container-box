@@ -16,7 +16,7 @@ Short notes on why the pipeline and the image work the way they do, and what eac
 
 **Why:** A fast-forward keeps the same commit hash on both branches, so the image built for `stage` can be found by its `:sha-<commit>` tag. GitHub's merge, squash and rebase buttons all create a new commit, so no image would exist for it and the pipeline would rebuild.
 
-**Trade-off:** GitHub has no fast-forward-only button, and a required pull request on `main` would block the fast-forward push. The planned branch protection therefore uses required status checks and linear history instead. It is not enforced yet, because the repository is private.
+**Trade-off:** GitHub has no fast-forward-only button, and a required pull request on `main` would block the fast-forward push. The `protect-main` ruleset therefore requires the `test` status check and linear history instead, with no force pushes, deletions or bypass. It has been enforced since the repository became public (2026-11-18). Nothing forces a review.
 
 ## The pipeline detects the path from the registry
 
@@ -48,7 +48,7 @@ Short notes on why the pipeline and the image work the way they do, and what eac
 
 ## One image for every environment
 
-**Decision:** The production image uses Next.js `standalone` output, runs as a non-root user, and reads its configuration (`MONGODB_URI`, `MONGODB_DB`) from runtime environment variables.
+**Decision:** The production image uses Next.js `standalone` output, runs as a non-root user, and reads its configuration (`MONGODB_URI`, `MONGODB_USERNAME`, `MONGODB_PASSWORD`, `MONGODB_DB`) from runtime environment variables.
 
 **Why:** The same image runs on `stage` and in production, so nothing environment-specific is baked in. `NEXT_PUBLIC_*` variables are avoided because Next.js fixes them at build time. Standalone output keeps the image small, about 75 MB.
 
