@@ -36,6 +36,9 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 
+# Pull Alpine security fixes that the pinned Node image does not have yet
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client libssl3 libcrypto3
+
 # The runtime only needs the node binary. Drop npm, npx, Yarn and corepack: the
 # app never runs them, and their bundled packages are what Trivy flags.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
