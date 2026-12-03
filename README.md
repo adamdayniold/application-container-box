@@ -136,6 +136,8 @@ The image is the same for every environment. Configuration comes only from these
 | `GET` | `/api/health/ready` | Readiness: pings MongoDB; `200 {"status":"ready"}`, or `503 {"status":"unavailable"}` if it cannot |
 | `GET` | `/api/metrics` | Prometheus text format: process metrics, `http_requests_total` and `http_request_duration_seconds` for the contacts routes |
 
+`POST` and `PUT` store only `name`, `email`, `company`, `role` and `status`. Other fields in the request body are ignored.
+
 ### Tests and lint
 
 ```bash

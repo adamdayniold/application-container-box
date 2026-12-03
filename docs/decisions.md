@@ -189,3 +189,13 @@ Short notes on why the pipeline and the image work the way they do, and what eac
 **When to revisit:** ESLint, when `npm view eslint-plugin-react peerDependencies.eslint` (and the same for `eslint-plugin-import` and `eslint-plugin-jsx-a11y`) lists `^10`; Dependabot should then offer it, and it goes in as its own commit. Audit, after the next Jest or `typescript-eslint` release, with `npm audit`; if the list is still there and a clean audit matters, try the `minimatch` override and run tests, lint, `tsc` and `npm run coverage` before keeping it.
 
 **Checked on 2026-11-22:** `npm audit --json` listed 24 packages (all moderate, `fixAvailable` pointing at `jest@29.7.0` or a `typescript-eslint` update), and `npm view` showed the plugin peer ranges above.
+
+## Only listed fields are stored
+
+**Decision:** `createContact` and `updateContact` copy `name`, `email`, `company`, `role` and `status` out of the request, through one helper (`editableFields` in `app/lib/contacts.ts`). Anything else a client sends is dropped. `_id` and `color` are set by the server.
+
+**Why:** The validator checked that the required fields were present and well formed, but it did not remove extra ones, and the data layer spread the whole input into the document. A client could therefore choose the `_id` of a new contact (a string there would break reading it back), set `color`, or add any field of its own; an update could change `color` or add fields. This was found by reading the code. Listing what is allowed is safer than listing what is forbidden, because a field nobody thought of is refused by default.
+
+**Trade-off:** A new editable field has to be added to the helper as well as to the types and the validator, or it is silently not saved. Extra fields are ignored rather than rejected with `400`, so a client with a typo in a field name gets no hint beyond the missing required field. The change does not clean up documents written before it.
+
+**Checked on 2026-12-03:** two unit tests, each seen failing first, send `_id`, `color` and `admin` on create and on update. Then against a real MongoDB with `docker compose` and `curl`: a `POST` and a `PUT` carrying those fields answered with a server-generated `id`, an unchanged `color` and no `admin`; the `PUT` still saved the new `role` and `status`; and `findOne` in `mongosh` showed the stored document with an `ObjectId` and no extra field.
