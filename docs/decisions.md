@@ -199,3 +199,15 @@ Short notes on why the pipeline and the image work the way they do, and what eac
 **Trade-off:** A new editable field has to be added to the helper as well as to the types and the validator, or it is silently not saved. Extra fields are ignored rather than rejected with `400`, so a client with a typo in a field name gets no hint beyond the missing required field. The change does not clean up documents written before it.
 
 **Checked on 2026-12-03:** two unit tests, each seen failing first, send `_id`, `color` and `admin` on create and on update. Then against a real MongoDB with `docker compose` and `curl`: a `POST` and a `PUT` carrying those fields answered with a server-generated `id`, an unchanged `color` and no `admin`; the `PUT` still saved the new `role` and `status`; and `findOne` in `mongosh` showed the stored document with an `ObjectId` and no extra field.
+
+**Released on 2026-12-03:** through `stage`, the Helm tag bump and `main`. In the cluster the same `POST` and `PUT` ignored the extra fields, and the pod and `:production` run the manifest `stage` built (`sha256:f40f695c...1085`).
+
+## Some Alpine packages are upgraded in the runtime stage
+
+**Decision:** The `prod` stage of the `Dockerfile` runs `apk upgrade --no-cache busybox busybox-binsh ssl_client libssl3 libcrypto3`. The Node base image stays pinned to `node:24.22.2-alpine3.24`.
+
+**Why:** On 2026-12-03 Trivy blocked a `stage` build with seven HIGH findings in these five packages (`busybox` 1.37.0-r31 and OpenSSL 3.5.9-r0), all with published fixes, and none in the app's own packages. The release being blocked contained a bug fix and had changed no dependency. The usual response, bumping the pinned Node image, would not have helped: `node:24.23.0-alpine3.24` still shipped the old versions. Alpine already had the fixed ones. Upgrading only the named packages changes less than a full `apk upgrade`, and ignoring the findings would have shipped known, fixable vulnerabilities.
+
+**Trade-off:** This layer takes whatever Alpine offers when it is built, so the same commit built on another day can differ; the pushed image is still fixed by its digest. The build cache can reuse the layer while the line and everything above it stay the same, so it does not pick up later fixes by itself, and a new finding means changing it again. **Delete the line once the pinned Node image includes these versions or newer** (check with `docker run --rm node:<tag> apk list --installed`).
+
+**Checked on 2026-12-03:** a local build of the `prod` stage showed `busybox` 1.37.0-r32 and OpenSSL 3.5.10-r0, and a local Trivy run (`CRITICAL`, `HIGH`, fixable only) exited `0` with no findings. Then the `stage` run built, scanned and pushed the image, the cluster rolled it out (one pod `1/1 Running`, 0 restarts), and `main` retagged the same manifest as `:production`.
