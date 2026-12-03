@@ -171,21 +171,21 @@ describe("contacts data helpers", () => {
 
   it("returns null when the unique index rejects a duplicate on create", async () => {
     mockCollection.findOne.mockResolvedValue(null);
-    mockCollection.insertOne.mockRejectedValue({ code: 11000 });
+    mockCollection.insertOne.mockRejectedValueOnce({ code: 11000 });
 
     await expect(createContact(input)).resolves.toBeNull();
   });
 
   it("returns null when the unique index rejects a duplicate on update", async () => {
     mockCollection.findOne.mockResolvedValue(null);
-    mockCollection.updateOne.mockRejectedValue({ code: 11000 });
+    mockCollection.updateOne.mockRejectedValueOnce({ code: 11000 });
 
     await expect(updateContact(contactId.toHexString(), input)).resolves.toBeNull();
   });
 
   it("does not hide other database errors on create", async () => {
     mockCollection.findOne.mockResolvedValue(null);
-    mockCollection.insertOne.mockRejectedValue(new Error("disk full"));
+    mockCollection.insertOne.mockRejectedValueOnce(new Error("disk full"));
 
     await expect(createContact(input)).rejects.toThrow("disk full");
   });
@@ -195,5 +195,28 @@ describe("contacts data helpers", () => {
       filter.status === "Active" ? 3 : filter.status === "Lead" ? 2 : 10);
 
     await expect(getSummary()).resolves.toEqual({ total: 10, active: 3, leads: 2 });
+  });
+
+  it("ignores fields the client is not allowed to set when creating", async () => {
+    mockCollection.findOne.mockResolvedValue(null);
+    const payload = { ...input, _id: "not-an-object-id", color: "black", admin: true };
+
+    const created = await createContact(payload);
+
+    const stored = mockCollection.insertOne.mock.calls[0][0];
+    expect(stored._id).toBeInstanceOf(ObjectId);
+    expect(stored.color).not.toBe("black");
+    expect(stored).not.toHaveProperty("admin");
+    expect(created).not.toBeNull();
+  });
+
+  it("ignores fields the client is not allowed to set when updating", async () => {
+    mockCollection.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce(document);
+    mockCollection.updateOne.mockResolvedValueOnce({ matchedCount: 1 } as never);
+    const payload = { ...input, _id: "not-an-object-id", color: "black", admin: true };
+
+    await updateContact(contactId.toHexString(), payload);
+
+    expect(mockCollection.updateOne.mock.calls[0][1].$set).toEqual(input);
   });
 });

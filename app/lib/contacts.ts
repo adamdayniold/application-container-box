@@ -39,6 +39,10 @@ function isDuplicateKeyError(error: unknown) {
   return typeof error === "object" && error !== null && (error as { code?: unknown }).code === 11000;
 }
 
+function editableFields({ name, email, company, role, status }: ContactInput) {
+  return { name, email: email.trim(), company, role, status };
+}
+
 export async function listContacts({ page, limit, q, status }: ListQuery) {
   const contacts = await collection();
   const filter: Filter<ContactDocument> = {};
@@ -76,7 +80,7 @@ export async function createContact(input: ContactInput) {
   const email = input.email.trim();
   const existing = await contacts.findOne({ email }, { collation: { locale: "en", strength: 2 } });
   if (existing) return null;
-  const document: ContactDocument = { _id: new ObjectId(), ...input, email, color: colors[Math.floor(Math.random() * colors.length)] };
+  const document: ContactDocument = { _id: new ObjectId(), ...editableFields(input), email, color: colors[Math.floor(Math.random() * colors.length)] };
   try {
     await contacts.insertOne(document);
   } catch (error) {
@@ -94,7 +98,7 @@ export async function updateContact(id: string, input: ContactInput) {
   const duplicate = await contacts.findOne({ email, _id: { $ne: objectId } }, { collation: { locale: "en", strength: 2 } });
   if (duplicate) return null;
   try {
-    const result = await contacts.updateOne({ _id: objectId }, { $set: { ...input, email } });
+    const result = await contacts.updateOne({ _id: objectId }, { $set: editableFields(input) });
     if (!result.matchedCount) return undefined;
   } catch (error) {
     if (isDuplicateKeyError(error)) return null;
