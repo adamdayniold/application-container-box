@@ -176,9 +176,11 @@ Short notes on why the pipeline and the image work the way they do, and what eac
 
 **Checked on 2026-11-22:** the two other open pull requests were handled differently. `@testing-library/user-event` (patch, dev-only) was merged after its checks passed. `mongodb` 7.6.0 to 7.9.0 is a production dependency whose unit tests mock the driver, so a green check proved little: it was merged, then run against a real MongoDB 8.0 with `docker compose` (password `p@ss:w/rd%`, driver `7.9.0` inside the container, `200` on the list, the `email_1` unique index with the case-insensitive collation, `201` on create, `409` on a duplicate in another case, `200` on update with its own email, `204` on delete) before the release through `stage` (Trivy passed), the Helm tag bump (pod `1/1 Running`, Image ID equal to the `stage` digest) and `main`.
 
+**Checked on 2026-12-04:** `mongodb` 7.9.1, a security release, was run against MongoDB 8.0 with `docker compose` (driver `7.9.1` inside the container, `200` on the list, `201` on create, `409` on a duplicate in another case, `200` on update, `204` on delete), then released through `stage` (Trivy passed), the Helm tag bump (pod `1/1 Running`, Image ID equal to the `stage` digest) and `main`.
+
 ## ESLint stays on 9, and the dev-only audit findings are accepted
 
-**Decision:** ESLint stays on the 9.x line, and the 24 `npm audit` findings that remain (all moderate, all in dev tooling) are accepted for now. Neither is forgotten: both have a condition for revisiting.
+**Decision:** ESLint stays on the 9.x line, and the `npm audit` findings that remain (18 on 2026-12-04, down from 24; all moderate, all in dev tooling) are accepted for now. Neither is forgotten: both have a condition for revisiting.
 
 **Why ESLint stays on 9:** `eslint-config-next@16.4.6` declares `eslint >=9.0.0`, but the plugins it installs have their own limits, and three of them are at their latest release without ESLint 10 support: `eslint-plugin-react@7.37.5` (up to `^9.7`), `eslint-plugin-import@2.32.0` (up to `^9`) and `eslint-plugin-jsx-a11y@6.10.2` (up to `^9`). Installing ESLint 10 would need `--legacy-peer-deps` or `overrides`, which would run it with plugins that say they do not support it, and ESLint 10 removed older plugin APIs, so lint could break or quietly skip rules. The "no longer supported" notice for 9.x is only a notice. This is an inference from the declared peer ranges; the install was not tried.
 
@@ -188,7 +190,9 @@ Short notes on why the pipeline and the image work the way they do, and what eac
 
 **When to revisit:** ESLint, when `npm view eslint-plugin-react peerDependencies.eslint` (and the same for `eslint-plugin-import` and `eslint-plugin-jsx-a11y`) lists `^10`; Dependabot should then offer it, and it goes in as its own commit. Audit, after the next Jest or `typescript-eslint` release, with `npm audit`; if the list is still there and a clean audit matters, try the `minimatch` override and run tests, lint, `tsc` and `npm run coverage` before keeping it.
 
-**Checked on 2026-11-22:** `npm audit --json` listed 24 packages (all moderate, `fixAvailable` pointing at `jest@29.7.0` or a `typescript-eslint` update), and `npm view` showed the plugin peer ranges above.
+**Checked on 2026-11-22:** `npm audit --json` listed 24 packages (all moderate, `fixAvailable` pointing at `jest@29.7.0` or a `typescript-eslint` update), and `npm view` showed the plugin peer ranges above. The reasoning about the audit findings above describes that day.
+
+**Update, 2026-12-04:** new advisories added a critical (`cross-spawn`, Windows only) and a high (`ws`), both in dev dependencies. `npm audit fix`, without `--force`, changed only the lockfile and fixed both. It also moved `typescript-eslint` to 8.74.0, which uses a fixed `minimatch`, so 18 moderate findings remain, from `glob` and `minimatch` inside Jest's tooling. The forced fix npm now offers is still a Jest downgrade (`jest@30.4.2`). `npm audit --omit=dev` stayed at 0. CI audits production dependencies only, so it did not report the two new findings.
 
 ## Only listed fields are stored
 
