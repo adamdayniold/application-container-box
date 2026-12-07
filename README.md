@@ -182,7 +182,7 @@ Dependabot (`.github/dependabot.yaml`) checks npm, Docker and GitHub Actions wee
 - `/api/metrics` has no authentication and is reachable through the Gateway, because the HTTPRoute sends every path to the app. Fine for a local demo; in a real setup it would be restricted to the cluster network.
 - Logs are one line per request with no request id or user context. Errors carry only the message; the stack trace comes from Next.js's own unstructured output. The health and metrics routes are not logged on purpose.
 - Remaining `npm audit` findings are in dev-only tooling, not in the image.
-- `prom-client` is deprecated in favour of `@prometheus-io/client`; the switch is planned as its own change.
+- Metrics use `@prometheus-io/client` (the successor of the deprecated `prom-client`), which is still before 1.0. It is pinned to `^0.16.1`, so only 0.16 patches are installed automatically; a 0.17 release can break the API and has to be taken by hand (see `docs/decisions.md`).
 - The Trivy scan runs on `stage` builds and on the `hotfix` path, before anything is pushed. `promote` does not scan: it copies an image that was scanned when `stage` built it. Findings without a published fix are ignored on purpose (see `docs/decisions.md`). A newly published finding in the base image can block a release even when no code changed; this happened on 2026-12-03 and was fixed by upgrading the affected Alpine packages in the `Dockerfile`.
 
 ## Related repositories

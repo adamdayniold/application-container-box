@@ -215,3 +215,15 @@ Short notes on why the pipeline and the image work the way they do, and what eac
 **Trade-off:** This layer takes whatever Alpine offers when it is built, so the same commit built on another day can differ; the pushed image is still fixed by its digest. The build cache can reuse the layer while the line and everything above it stay the same, so it does not pick up later fixes by itself, and a new finding means changing it again. **Delete the line once the pinned Node image includes these versions or newer** (check with `docker run --rm node:<tag> apk list --installed`).
 
 **Checked on 2026-12-03:** a local build of the `prod` stage showed `busybox` 1.37.0-r32 and OpenSSL 3.5.10-r0, and a local Trivy run (`CRITICAL`, `HIGH`, fixable only) exited `0` with no findings. Then the `stage` run built, scanned and pushed the image, the cluster rolled it out (one pod `1/1 Running`, 0 restarts), and `main` retagged the same manifest as `:production`.
+
+**Checked again on 2026-12-07:** `node:24.23.0-alpine3.24` (digest `sha256:da569d43...1a4c`) still had the same seven HIGH findings, so the line stays.
+
+## Metrics use `@prometheus-io/client` instead of `prom-client`
+
+**Decision:** `app/lib/metrics.ts` imports from `@prometheus-io/client` `^0.16.1`. `prom-client` 15.1.3 is removed.
+
+**Why:** `prom-client` is deprecated, and its npm page says it "has been replaced by `@prometheus-io/client`". It is the same code, now maintained as a Prometheus subproject (`prometheus/client_js`, Apache-2.0), so it gets the fixes and `prom-client` no longer will. The breaking changes in 0.16.0 are the package name, dropped support for Node 16 to 23, cluster and worker-thread messages, exemplars, the `MetricType` type and subclassed metrics. The app uses none of those beyond the import, and it runs on Node 24, which the new package supports. `Registry`, `Counter`, `Histogram`, `collectDefaultMetrics` and `startTimer` behave as before, the registry still defaults to the Prometheus text format, and the metric names on the Grafana dashboard (`http_requests_total`, `http_request_duration_seconds`) do not change.
+
+**Trade-off:** The package is before 1.0. The caret in `^0.16.1` allows only 0.16 patches, so a 0.17 release, which may break things, comes as a separate Dependabot pull request; read its changelog first. Two new default metrics, `nodejs_eventloop_utilization_summary` and `nodejs_eventloop_utilization_histogram`, add a few more series per pod. They are not on the dashboard.
+
+**Checked on 2026-12-07:** a test asserting `nodejs_eventloop_utilization_summary` on `/api/metrics` failed with `prom-client` and passed after the switch. 59 tests, lint, `tsc` and `next build` passed, and `npm audit --omit=dev` reported 0. A local `prod` image, run without a database, answered `200` on `/api/health`, showed both new metrics, and counted a failing `/api/contacts` request as `http_requests_total{method="GET",route="/api/contacts",status="500"} 1`. The `development` run was green.
