@@ -9,4 +9,5 @@ it("exposes Prometheus metrics", async () => {
   expect(body).toContain("process_cpu_user_seconds_total");
   expect(body).toContain("# TYPE http_requests_total counter");
   expect(body).toContain("# TYPE http_request_duration_seconds histogram");
+  expect(body).toContain("nodejs_eventloop_utilization_summary");
 });

@@ -1,4 +1,4 @@
-import { Counter, Histogram, Registry, collectDefaultMetrics } from "prom-client";
+import { Counter, Histogram, Registry, collectDefaultMetrics } from "@prometheus-io/client";
 import { log } from "./logger";
 
 type Labels = "method" | "route" | "status";
